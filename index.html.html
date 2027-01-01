@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meus treinos</title>
+<meta name="claude:search" content="Diário pessoal de academia e treinos. Você registra séries (exercício, repetições e peso), vê o calendário do mês, a contagem de treinos e o histórico. Visual de cartela carimbada.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#141a2b;--mute:#5d6579;--line:#d5dae5;--acc:#2f46d6;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101422;--card:#1a2032;--ink:#edf0f8;--mute:#9aa3ba;--line:#2e3650;--acc:#8d9dff;--on:#101422;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101422;--card:#1a2032;--ink:#edf0f8;--mute:#9aa3ba;--line:#2e3650;--acc:#8d9dff;--on:#101422;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Archivo,system-ui,sans-serif}
+main{max-width:26rem;margin:auto;padding:1.5rem 1rem}
+h1{font-size:1.9rem;font-weight:800;line-height:1.1;margin:0 0 1rem}
+h2{font-size:1.05rem;margin:1.5rem 0 .5rem}
+input,button{font:inherit;border-radius:.6rem;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:.75rem}
+input{width:100%}
+button{cursor:pointer}
+button:disabled{opacity:.5}
+#quick-counter{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.75rem .9rem;border:1px solid var(--line);border-radius:.8rem;background:var(--card);margin-bottom:1rem}
+#cal{display:grid;grid-template-columns:repeat(7,1fr);gap:.35rem;text-align:center}
+#cal span{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;font-size:.85rem;color:var(--mute)}
+#cal .hoje{border:2px solid var(--acc)}
+#cal .ok{background:var(--acc);color:var(--on);font-weight:800}
+li{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.5rem 0;border-bottom:1px solid var(--line)}
+li button{font-size:.8rem;padding:.3rem .6rem}
+ul{list-style:none;padding:0;margin:0}
+small,#msg{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Meus treinos</h1>
+<section id="quick-counter" aria-label="Contador rápido de hoje">
+  <div>
+    <small style="display:block">Hoje</small>
+    <strong id="q-series" style="font-size:1.25rem">0 séries</strong>
+    <small id="q-meta" style="display:block">0 reps · 0 kg vol.</small>
+  </div>
+  <button id="q-plus" type="button" disabled style="font-weight:800;white-space:nowrap">+1 última</button>
+</section>
+<p id="msg" role="status">Carregando…</p>
+<h2>Anotar exercício</h2>
+<input id="ex" placeholder="Pesquisar exercício (ex.: supino)" aria-label="Exercício" maxlength="60" autocomplete="off">
+<div id="sug" style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem;max-height:11rem;overflow:auto"></div>
+<div style="display:flex;gap:.5rem;margin-top:.5rem"><input id="reps" type="number" inputmode="numeric" min="1" placeholder="Repetições" aria-label="Repetições"><input id="kg" type="number" inputmode="decimal" min="0" step="0.5" placeholder="Peso (kg)" aria-label="Peso em kg"></div>
+<button id="add" disabled style="width:100%;margin-top:.5rem;font-weight:800">Salvar série</button>
+<p id="msg2" role="status"></p>
+<h2>Séries por grupo nesta semana</h2>
+<ul id="grupos"></ul>
+<div style="display:flex;gap:.5rem;margin-top:.75rem"><select id="mg" aria-label="Grupo muscular da meta" style="flex:1;min-width:0;font:inherit;border-radius:.6rem;border:1px solid var(--line);background:var(--card);color:var(--ink)"></select><input id="mn" type="number" inputmode="numeric" min="0" placeholder="Meta" aria-label="Séries por semana" style="width:5rem"><button id="ms" disabled>Salvar meta</button></div>
+<small id="msg3" role="status">Meta em séries por semana. Use 0 para remover.</small>
+<h2 id="mes"></h2>
+<div id="cal"></div>
+<h2>Histórico</h2>
+<ul id="list"></ul>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let items=[],col=null;
+const local={get(){try{return JSON.parse(localStorage.getItem("ci"))||[]}catch(e){return[]}},set(){try{localStorage.setItem("ci",JSON.stringify(items));return true}catch(e){return false}}};
+const BASE=["Supino reto com barra","Supino reto com halteres","Supino inclinado com barra","Supino inclinado com halteres","Supino declinado","Supino na máquina","Supino no Smith","Supino fechado","Crucifixo","Crossover","Peck deck","Flexão de braço","Puxada frontal","Puxada com triângulo","Barra fixa","Remada curvada","Remada baixa","Remada unilateral (serrote)","Remada cavalinho","Pulldown","Desenvolvimento com halteres","Desenvolvimento com barra","Desenvolvimento na máquina","Elevação lateral","Elevação frontal","Crucifixo inverso","Encolhimento","Rosca direta","Rosca alternada","Rosca martelo","Rosca Scott","Rosca concentrada","Tríceps na polia","Tríceps corda","Tríceps testa","Tríceps francês","Mergulho nas paralelas","Agachamento livre","Agachamento no Smith","Agachamento hack","Agachamento búlgaro","Leg press 45°","Cadeira extensora","Mesa flexora","Cadeira flexora","Levantamento terra","Stiff","Afundo","Elevação pélvica","Cadeira abdutora","Cadeira adutora","Panturrilha em pé","Panturrilha sentado","Abdominal supra","Abdominal infra","Prancha"];
+const norm=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+function sugerir(){
+  const q=norm($("ex").value),box=$("sug");box.textContent="";
+  const todos=[...new Set(items.map(i=>i.ex||i.novo).filter(Boolean).concat(BASE))];
+  if(!q||todos.some(n=>norm(n)==q))return;
+  todos.filter(n=>q.split(/\s+/).every(p=>norm(n).includes(p))).forEach(n=>{
+    const b=document.createElement("button");b.type="button";b.textContent=n;b.style.padding=".4rem .7rem";
+    b.onclick=()=>{$("ex").value=n;box.textContent="";$("reps").focus()};
+    box.append(b);
+  });
+  const nome=$("ex").value.trim(),add=document.createElement("button");
+  add.type="button";add.textContent="+ Gravar “"+nome+"” como novo exercício";add.style.cssText="width:100%;font-weight:800";
+  add.disabled=$("add").disabled;
+  add.onclick=async()=>{
+    const i={id:"n"+Date.now(),t:Date.now(),novo:nome,grupo:sel.value};
+    add.disabled=true;
+    try{
+      if(col)await col.doc(i.id).set({t:i.t,novo:nome,grupo:i.grupo});
+      items=items.filter(x=>x.id!=i.id).concat(i);
+      $("msg2").textContent=col||local.set()?"Exercício gravado!":"Este navegador não vai guardar o exercício.";
+      $("ex").value=nome;sugerir();$("reps").focus();
+    }catch(e){$("msg2").textContent="Não foi possível gravar. Tente de novo.";add.disabled=false}
+  };
+  const sel=document.createElement("select");
+  sel.setAttribute("aria-label","Grupo muscular do novo exercício");
+  sel.style.cssText="width:100%;font:inherit;padding:.7rem;border-radius:.6rem;border:1px solid var(--line);background:var(--card);color:var(--ink)";
+  sel.append(new Option("Grupo muscular do novo exercício","Outros"),...GRUPOS.map(g=>new Option(g)));
+  box.append(sel,add);
+}
